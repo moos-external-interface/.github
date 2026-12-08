@@ -51,7 +51,7 @@ Each integration serves a different user, so each is its own package.
  └────────────────┘   └──────────────┘        └─────────┘        │
  ┌────────────────┐   ┌──────────────┐                       ┌────┴─────────┐
  │ C2 operator,   │◄──┤ MEI: Agent   ├──► MEI: API (above)   │ MEI: Agent   │
- │ Claude Code    │   │ c2agent      │    proposals only     │ pAgent (LLM  │
+ │ AI clients     │   │ c2agent      │    proposals only     │ pAgent (AI   │
  └────────────────┘   └──────────────┘                       │ monitor)     │
                                                              └──────────────┘
 ```
@@ -67,7 +67,7 @@ Each integration serves a different user, so each is its own package.
 | [**MEI: API**](https://github.com/moos-external-interface/moos-ivp-api) | A vendor-neutral command-and-control interface: telemetry out, validated commands in | C2 platform vendors and programs | Automated end-to-end suite (32 scenarios) |
 | [**MEI: TAK**](https://github.com/moos-external-interface/moos-ivp-tak) | Puts MOOS vehicles on a TAK map and accepts waypoints and routes from TAK users | TAK operators and defense customers | Field-tested |
 | [**MEI: DDS**](https://github.com/moos-external-interface/moos-ivp-dds) | Translates between DDS and MOOS, starting with UMAA MO ICD v6.0 messages | UMAA and DDS integrators | Early development |
-| [**MEI: Agent**](https://github.com/moos-external-interface/moos-ivp-agent) | LLM agents that monitor vehicles through the MOOSDB (`pAgent`) or command them through MEI: API (`c2agent`), with every command confirmed by an operator | Labs and C2 operators | Simulation-tested (11 MOOS scenarios, red-team suite, model matrix); first on-water test (Blue Boat) next |
+| [**MEI: Agent**](https://github.com/moos-external-interface/moos-ivp-agent) | AI agents that monitor vehicles through the MOOSDB (`pAgent`, which also runs with no model at all) or help a C2 operator command them through MEI: API (`c2agent`), with every command confirmed by the operator. Claude, OpenAI or local open models (Ollama) | Labs and C2 operators | v1.0 with MEI: API v2.0: simulation-tested (13 MOOS scenarios, red-team suite, model matrix); first on-water test (Blue Boat) next |
 | [**lib_posix_comms**](https://github.com/moos-external-interface/lib_posix_comms) | Shared non-blocking socket classes (TCP, TLS, UDP multicast) | Bundled into MEI: API and MEI: TAK | Versioned separately, v1.0.1 |
 | [**lib_gateway_tcp**](https://github.com/moos-external-interface/lib_gateway_tcp) | TCP client and server for Protocol Buffer messages, built on Boost.Asio | Bundled into MEI: Gateway | Versioned separately, v1.0.0 |
 
@@ -169,28 +169,34 @@ This package is early. Expect the scope to grow service by service.
 
 ## MEI: Agent
 
-LLM agents for MOOS-IvP, with Claude, a local model through Ollama, or any
-OpenAI-compatible server.
+AI agents for MOOS-IvP. The model is a configuration choice: Claude, OpenAI,
+or a local open model through Ollama (or any OpenAI-compatible server).
 
-- **`pAgent`** is a MOOS app. It reads the MOOSDB, posts a one-line status
-  summary on a timer, answers operator questions (`AGENT_QUERY`) and raises
-  alerts, for one vehicle or, on the shoreside, a whole fleet. The model runs
-  off the MOOS thread, so `Iterate()` never blocks, and `AGENT_ENABLE=false`
-  stops it at once. An opt-in write mode posts a short allowlist of
-  mission-level variables (such as `RETURN=true`), rate limited; `DESIRED_*`,
-  arm, disarm and mode variables can never be allowlisted.
+- **`pAgent`** is a MOOS app. Its deterministic alert rules ("helm not
+  driving while deployed", "navigation stale") run every `Iterate()` with **no
+  model or network**, so it can run onboard and keep working through a lost
+  link. With a model, it also posts a one-line status summary and answers
+  operator questions (`AGENT_QUERY`), for one vehicle or, on the shoreside, a
+  whole fleet. The model runs off the MOOS thread, so `Iterate()` never
+  blocks, and `AGENT_ENABLE=false` stops it at once. An opt-in write mode
+  posts a short allowlist of mission-level variables (such as
+  `RETURN=true`), rate limited; `DESIRED_*`, arm, disarm and mode variables
+  can never be allowlisted.
 - **`c2agent`** sits next to a C2. It watches each vehicle's MEI: API gateway
   as an observer (it cannot command or affect lost-link while watching) and
-  offers its tools to Claude Code over MCP, or to a chat pane in MEI: API's
-  web C2. Every action becomes a proposal that only an operator confirms,
-  from a terminal or by sliding a card; the command then carries that
-  operator's id.
+  offers its tools over MCP to AI clients such as Claude Code and Codex, or
+  to a chat pane in MEI: API's web C2. Every action (stop, hold, return,
+  goto, relative move, traverse, loiter, station-keep, convoy, geofence)
+  becomes a proposal that only an operator confirms, from a terminal or by
+  sliding a card; the command then carries that operator's id. It knows
+  which vehicles work together (formations, team surveys, convoys) and warns
+  before a command would break a team task. It needs MEI: API v2.0.
 
 ```
  Operator ──confirm──┐
- Claude Code ──MCP──►├─ c2agent ──observer / controller──► iC2Gateway ──► MOOSDB
+ AI client ────MCP──►├─ c2agent ──observer / controller──► iC2Gateway ──► MOOSDB
  web C2 chat pane ───┘  (proposals, policy, audit)                         ▲
-                                                             pAgent ◄─────┘ (monitor)
+                                                             pAgent ◄─────┘ (rules, AI)
 ```
 
 ## lib_posix_comms
