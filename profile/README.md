@@ -136,14 +136,14 @@ using length-prefixed protobuf messages over TCP.
 
 ## MEI: TAK
 
-`pTAKBridge` connects a MOOS vehicle to a TAK Server. The vehicle appears on
+`iTAKBridge` connects a MOOS vehicle to a TAK Server. The vehicle appears on
 ATAK and WebTAK, and TAK users can send go-to points and routes to it. It
 connects by anonymous TCP for outbound-only use, or by mutual TLS for
 bidirectional traffic. **UMVTool** is an optional ATAK plugin that shows vehicle
 health and sends deploy and stop commands from inside ATAK.
 
 ```
- ATAK / WebTAK ◄──► TAK Server ◄──CoT (TCP or TLS)──► pTAKBridge ◄──► MOOSDB
+ ATAK / WebTAK ◄──► TAK Server ◄──CoT (TCP or TLS)──► iTAKBridge ◄──► MOOSDB
         ▲                                                  ▲
         └────────── UMVTool plugin (health, deploy/stop) ──┘
 ```
